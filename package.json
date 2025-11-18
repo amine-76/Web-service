@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node dist/index.js",
     "dev": "nodemon src/index.ts",
-    "build": "tsc"
+    "build": "tsc",
+    "gen:types": "openapi-typescript swagger.yaml -o src/types/schema.ts"
   },
   "repository": {
     "type": "git",
@@ -33,11 +34,11 @@
     "@types/swagger-ui-express": "^4.1.8",
     "@types/yamljs": "^0.2.34",
     "nodemon": "^3.1.11",
+    "openapi-typescript": "^7.10.1",
     "prisma": "^6.19.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
   },
-
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
   }
