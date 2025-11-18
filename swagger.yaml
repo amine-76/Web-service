@@ -6,8 +6,8 @@ info:
 
 # Indique où est l'API ?
 servers:
-  - url: http://localhost:3000
-    description: Serveur de développement local
+  - url: http://localhost:3001
+    description: Serveur de développement (Express)
 
 # ---------------------------------------------------------
 # SÉCURITÉ & MODÈLES DE DONNÉES
