@@ -1,0 +1,134 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+
+// model = table
+
+model User {
+  id         Int        @id @default(autoincrement())
+  name       String
+  email      String     @unique
+  password   String
+  role       Role       @default(CLIENT)
+  annonces   Annonce[]          // Annonces créées si Agent
+  questions  Question[]         // Questions posées
+  favoris    Annonce[] @relation("Favoris") // Annonces en favoris
+  sessions   Session[] 
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+}
+
+
+
+
+model Annonce {
+  id             Int          @id @default(autoincrement())
+  titre          String
+  description    String
+  type           BienType     // vente ou location
+  statutPub      StatutPub    @default(NONPUBLIEE)  // publiée ou non
+  statutBien     StatutBien   @default(DISPONIBLE) // dispo / loué / vendu
+  prix           Float
+  dateDispo      DateTime
+  photos         Photo[]      // Liste de photos
+                              
+                              
+                              
+  author         User         @relation(fields: [authorId], references: [id],onDelete: Cascade)
+                              // fields: [authorId] => le champ authorId dans Annonce est la clé étrangère (foreign key)
+                              // references: [id] => elle fait référence à la colonne id de la table User.4
+                              // Une annonce a 1 auteur.
+                              // Un utilisateur (agent) peut avoir plusieurs annonces.
+                              // onDelete: Cascade => Si un User (l'auteur) est supprimé, toutes ses annonces seront supprimées en cascade.
+  authorId       Int
+
+
+  questions      Question[]   // Questions posées par des clients
+                              // Une annonce peut recevoir plusieurs questions de différents clients.
+                              // Question[] indique une relation “One-to-Many”
+                              // Une annonce → plusieurs questions
+                              // Une question → appartient à une seule annonce (on aura donc un annonceId dans le modèle Question).
+
+
+
+  favoris        User[]       @relation("Favoris") // Utilisateurs qui l’ont en favoris
+                              // Plusieurs utilisateurs (souvent des clients) peuvent mettre la même annonce en favoris.
+                              // Et un utilisateur peut avoir plusieurs annonces en favoris.
+                              // C’est donc une relation Many-to-Many.
+
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+
+
+
+model Photo {
+  id        Int      @id @default(autoincrement())
+  url       String
+  annonce   Annonce  @relation(fields: [annonceId], references: [id], onDelete: Cascade)
+  annonceId Int
+}
+
+model Question {
+  id         Int      @id @default(autoincrement())
+  content    String
+  response   String?          // Réponse de l’agent (optionnelle)
+   // Supprimer la question si l'auteur est supprimer
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId   Int
+  // Supprimer la question si l'annonce est supprimer
+  annonce   Annonce   @relation(fields: [annonceId], references: [id], onDelete: Cascade)
+  annonceId  Int
+
+  createdAt  DateTime @default(now())
+}
+
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique //identifiant unique de la session
+  userId       Int
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expires      DateTime //date d’expiration
+}
+
+
+
+//Les types personnalisés
+enum Role {
+  ADMIN
+  AGENT
+  CLIENT
+}
+
+
+enum BienType {
+  VENTE
+  LOCATION
+}
+
+enum StatutPub {
+  NONPUBLIEE
+  PUBLIEE
+}
+
+enum StatutBien {
+  DISPONIBLE
+  LOUE
+  VENDU
+}
+
