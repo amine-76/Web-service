@@ -1,0 +1,290 @@
+openapi: 3.0.0
+info:
+  title: AnnoncesImmobilieres API
+  description: API de gestion d'annonces immobilières (TP Web Services).
+  version: 1.0.0
+
+# Indique où est l'API ?
+servers:
+  - url: http://localhost:3000
+    description: Serveur de développement local
+
+# ---------------------------------------------------------
+# SÉCURITÉ & MODÈLES DE DONNÉES
+# ---------------------------------------------------------
+
+# On définit les objets réutilisables (Annonce, User)
+components:
+  # Définition de l'authentification JWT (Bearer Token)
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  # Définition/description des objets (comme dans prisma.schema)
+  schemas:
+    # Modèle Utilisateur
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        email:
+          type: string
+          format: email
+          example: agent@immo.com
+        name:
+          type: string
+          example: Pierre Dupont
+        role:
+          type: string
+          enum: [ADMIN, AGENT, USER]
+          example: AGENT
+
+    # Modèle Annonce Immobilière
+    # Définit à quoi ressemble une Annonce
+    # Quand on voudra dire "Cette route renvoie une annonce", 
+    # on écrira juste $ref: '#/components/schemas/Annonce' au lieu de tout réécrire.
+    Annonce:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 101
+        titre:
+          type: string
+          example: "Bel appartement vue mer"
+        description:
+          type: string
+          example: "T3 lumineux à 500 mètres du..."
+        prix:
+          type: number
+          format: float
+          example: 250000
+        surface:
+          type: number
+          format: float
+          description: Surface en m2
+          example: 65.5
+        ville:
+          type: string
+          example: "Le Havre"
+        datePublication:
+          type: string
+          format: date-time
+        authorId:
+          type: integer
+          description: ID de l'utilisateur créateur (relation User)
+
+# ---------------------------------------------------------
+# ROUTES (ENDPOINTS REST)
+# ---------------------------------------------------------
+paths:
+# Liste de toutes les actions possibles sur notre API
+# Chaque bloc correspond à une URL (/auth/login, /annonces) 
+# et à l'intérieur on définit les méthodes HTTP(get,post,put,delete)
+
+  # AUTHENTIFICATION
+  /auth/signup:
+    post:
+      summary: Inscription d'un nouvel utilisateur
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, name]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 6
+                name:
+                  type: string
+      responses:
+        201:
+          description: Utilisateur créé avec succès
+        409:
+          description: Email déjà utilisé
+
+  /auth/login:
+    post:
+      summary: Connexion (Génère un JWT)
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        200:
+          description: Connexion réussie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                    description: Le token JWT à utiliser pour les requêtes sécurisées
+        401:
+          description: Identifiants invalides
+
+  /auth/me:
+    get:
+      summary: Récupérer les infos de l'utilisateur connecté
+      tags: [Auth]
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Profil de l'utilisateur
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        401:
+          description: Non authentifié (Token manquant ou invalide)
+
+  # ANNONCES
+  /annonces:
+    get:
+      summary: Liste paginée des annonces
+      tags: [Annonces]
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+          description: Numéro de la page
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+          description: Nombre d'éléments par page
+      responses:
+        200:
+          description: Liste récupérée avec succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Annonce'
+
+    post:
+      summary: Création d'une annonce
+      tags: [Annonces]  # Pour ranger la doc dans la catégorie "Annonces"
+      security:
+        - bearerAuth: []  # Pour le faire, il faut être connecté (JWT requis)
+      
+      # Ce que le client envoie (la requête)
+      requestBody:
+        required: true
+        content:
+          application/json:   # le format est du JSON
+            schema:
+              type: object
+              required: [titre, prix, ville]  # champs obligatoires
+              properties:
+                titre:
+                  type: string
+                description:
+                  type: string
+                prix:
+                  type: number
+                surface:
+                  type: number
+                ville:
+                  type: string
+      
+      # Ce que le serveur répond (les réponses)
+      responses:
+        201:
+          description: Annonce créée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Annonce'
+        401: # Erreur Auth
+          description: Non authentifié
+        403: # Erreur Droits
+          description: Accès interdit (Rôle insuffisant)
+
+  /annonces/{id}:
+    get:
+      summary: Détails d'une annonce spécifique
+      tags: [Annonces]
+      parameters:
+        - in: path  # Le paramètre est dans l'URL (exp : /annonces/15)
+          name: id  # Le paramètre s'appelle "id"
+          schema:
+            type: integer # c'est un nombre entier
+          required: true  # il est obligatoire
+          description: ID de l'annonce
+      responses:
+        200:
+          description: Détails de l'annonce trouvée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Annonce'
+        404:
+          description: Annonce non trouvée
+
+    put:
+      summary: Modification d'une annonce
+      tags: [Annonces]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Annonce'
+      responses:
+        200:
+          description: Annonce mise à jour
+        403:
+          description: Interdit (Vous n'êtes pas l'auteur ou Admin)
+        404:
+          description: Annonce non trouvée
+
+    delete:
+      summary: Suppression d'une annonce
+      tags: [Annonces]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      responses:
+        204:
+          description: Annonce supprimée (Pas de contenu)
+        403:
+          description: Interdit (Admin ou Agent propriétaire requis)
