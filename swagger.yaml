@@ -58,20 +58,12 @@ components:
           example: "Bel appartement vue mer"
         description:
           type: string
-          example: "T3 lumineux à 500 mètres du..."
+          example: "T3 lumineux refait à neuf..."
         prix:
           type: number
           format: float
           example: 250000
-        surface:
-          type: number
-          format: float
-          description: Surface en m2
-          example: 65.5
-        ville:
-          type: string
-          example: "Le Havre"
-        datePublication:
+        createdAt:
           type: string
           format: date-time
         authorId:
@@ -197,10 +189,10 @@ paths:
       requestBody:
         required: true
         content:
-          application/json:   # le format est du JSON
+          application/json:
             schema:
               type: object
-              required: [titre, prix, ville]  # champs obligatoires
+              required: [titre, prix]
               properties:
                 titre:
                   type: string
@@ -208,10 +200,6 @@ paths:
                   type: string
                 prix:
                   type: number
-                surface:
-                  type: number
-                ville:
-                  type: string
       
       # Ce que le serveur répond (les réponses)
       responses:
