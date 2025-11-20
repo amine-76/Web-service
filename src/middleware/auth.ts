@@ -35,3 +35,25 @@ export const authenticateToken = (req: AuthRequest, res: Response, next: NextFun
     next();
   });
 };
+
+
+/**
+ * Middleware pour restreindre l'accès à certains rôles.
+ * Exemple : authorize(['ADMIN', 'AGENT'])
+ */
+export const authorize = (allowedRoles: string[]) => {
+  return (req: AuthRequest, res: Response, next: NextFunction) => {
+    // 1. Vérification de sécurité (au cas où authenticateToken n'a pas été mis avant)
+    if (!req.user) {
+      return res.status(401).json({ error: "Utilisateur non authentifié" });
+    }
+
+    // 2. Vérifier si le rôle de l'utilisateur est dans la liste autorisée
+    if (!allowedRoles.includes(req.user.role)) {
+      // 403 Forbidden = Je sais qui tu es, mais tu n'as pas le droit.
+      return res.status(403).json({ error: "Accès interdit : Rôle insuffisant" });
+    }
+    // 3. C'est bon, on passe
+    next();
+  };
+};
