@@ -59,16 +59,46 @@ components:
         description:
           type: string
           example: "T3 lumineux refait à neuf..."
+        
+        type:
+          type: string
+          enum: [VENTE, LOCATION]
+          description: Type de bien (Enum Prisma BienType)
+          example: VENTE
+        
+        statutPub:
+          type: string
+          enum: [NONPUBLIEE, PUBLIEE]
+          default: NONPUBLIEE
+          description: Statut de publication (Enum Prisma StatutPub)
+        
+        statutBien:
+          type: string
+          enum: [DISPONIBLE, LOUE, VENDU]
+          default: DISPONIBLE
+          description: Statut du bien (Enum Prisma StatutBien)
+
         prix:
           type: number
           format: float
           example: 250000
+        
+        dateDispo:
+          type: string
+          format: date-time
+          description: Date de disponibilité du bien
+
         createdAt:
           type: string
           format: date-time
+        
+        updatedAt:
+          type: string
+          format: date-time
+
         authorId:
           type: integer
-          description: ID de l'utilisateur créateur (relation User)
+          description: ID de l'utilisateur créateur
 
 # ---------------------------------------------------------
 # ROUTES (ENDPOINTS REST)
@@ -192,7 +222,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [titre, prix]
+              required: [titre, description, prix, type, dateDispo] 
               properties:
                 titre:
                   type: string
@@ -200,6 +230,13 @@ paths:
                   type: string
                 prix:
                   type: number
+                type:
+                  type: string
+                  enum: [VENTE, LOCATION]
+                dateDispo:
+                  type: string
+                  format: date-time
+                  example: "2025-01-01T00:00:00.000Z"
       
       # Ce que le serveur répond (les réponses)
       responses:
@@ -246,15 +283,42 @@ paths:
           schema:
             type: integer
           required: true
+          description: ID de l'annonce à modifier
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Annonce'
+              type: object
+              # On ne liste QUE les champs modifiables
+              properties:
+                titre:
+                  type: string
+                description:
+                  type: string
+                prix:
+                  type: number
+                type:
+                  type: string
+                  enum: [VENTE, LOCATION]
+                statutPub:
+                  type: string
+                  enum: [NONPUBLIEE, PUBLIEE]
+                statutBien:
+                  type: string
+                  enum: [DISPONIBLE, LOUE, VENDU]
+                dateDispo:
+                  type: string
+                  format: date-time
       responses:
         200:
-          description: Annonce mise à jour
+          description: Annonce mise à jour avec succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Annonce'
+        401:
+          description: Non authentifié
         403:
           description: Interdit (Vous n'êtes pas l'auteur ou Admin)
         404:
