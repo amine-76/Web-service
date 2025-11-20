@@ -200,7 +200,7 @@ paths:
                   type: string
                 prix:
                   type: number
-
+      
       # Ce que le serveur répond (les réponses)
       responses:
         201:
