@@ -1,38 +1,55 @@
-import { Request, Response } from 'express';
-import prisma from '../client';
-// Assure-toi que le chemin est bon vers ton interface AuthRequest
-import { AuthRequest } from '../middleware/auth';
+// C'est ici que se trouve la logique. C'est cette fonction qui va recevoir la demande, 
+// calculer la pagination, et demander les données à Prisma.
 
-// 1. LISTE
+import { Request, Response } from 'express';
+import prisma from '../client'; // On utilise le client qu'on vient de créer
+import { AuthRequest } from '../middleware/auth';
+import { canEditOrDelete } from '../lib/permissions';
+
 export const getAnnonces = async (req: Request, res: Response) => {
   try {
+    // 1. Pagination (comme demandé dans le Swagger)
+    // On lit les paramètres ?page=1&limit=10 dans l'URL
     const page = Number(req.query.page) || 1;
     const limit = Number(req.query.limit) || 10;
     const skip = (page - 1) * limit;
 
+    // 2. Requête Prisma
     const annonces = await prisma.annonce.findMany({
       skip: skip,
       take: limit,
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: 'desc' }, // Les plus récentes d'abord
       include: {
-        author: { select: { id: true, name: true, email: true } },
+        // On inclut les infos de l'auteur (sans le mot de passe)
+        author: {
+          select: { id: true, name: true, email: true }
+        },
+        // On inclut les photos
         photos: true
       }
     });
 
+    // 3. Compter le total pour l'info de pagination
     const total = await prisma.annonce.count();
 
+    // 4. Réponse JSON
     res.status(200).json({
       data: annonces,
-      meta: { total, page, limit, totalPages: Math.ceil(total / limit) }
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit)
+      }
     });
+
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: "Erreur lors de la récupération" });
+    res.status(500).json({ error: "Erreur lors de la récupération des annonces" });
   }
 };
 
-// 2. DÉTAILS (GET /annonces/:id)
+
 export const getAnnonceById = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -55,24 +72,28 @@ export const getAnnonceById = async (req: Request, res: Response) => {
   }
 };
 
-// 3. CRÉATION (POST /annonces) - Auth requise
+
+// CRÉATION (POST /annonces) - Auth requise
 export const createAnnonce = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.userId;
 
     if (!userId) return res.status(401).json({ error: "Utilisateur non authentifié" });
 
-    // Si vous avez d'autres champs obligatoires (comme 'type', 'dateDispo'), ajoutez-les ici
-    const { titre, description, prix, ...autresChamps } = req.body;
+    // 1. On extrait EXPLICITEMENT tous les champs nécessaires
+    const { titre, description, prix, type, dateDispo } = req.body;
 
+    // 2. On crée l'annonce en convertissant les types si besoin
     const newAnnonce = await prisma.annonce.create({
       data: {
         titre,
         description,
-        prix: Number(prix),
-        // J'utilise le spread operator (...autresChamps) pour passer d'éventuels autres champs
-        // présents dans votre body (ex: type, dateDispo, etc.) s'ils existent dans votre Prisma
-        ...autresChamps,
+        prix: Number(prix), // Conversion en nombre
+        type: type,         // Champ obligatoire (VENTE ou LOCATION)
+        
+        // Conversion de la date (string -> Date)
+        // Si aucune date n'est fournie, on met la date d'aujourd'hui par défaut
+        dateDispo: dateDispo ? new Date(dateDispo) : new Date(),
         authorId: userId
       }
     });
@@ -80,28 +101,31 @@ export const createAnnonce = async (req: AuthRequest, res: Response) => {
     res.status(201).json(newAnnonce);
   } catch (error) {
     console.error(error);
-    res.status(400).json({ error: "Erreur lors de la création (vérifiez les données)" });
+    // Le status 400 est bien pour une erreur de validation (champ manquant, mauvais type...)
+    res.status(400).json({ error: "Erreur lors de la création. Vérifiez que 'type', 'titre' et 'prix' sont bien présents." });
   }
 };
 
-// 4. MODIFICATION (PUT /annonces/:id) - Auth + Propriétaire/Admin requis
+
+// MODIFICATION (PUT /annonces/:id) - Auth + Propriétaire/Admin requis
 export const updateAnnonce = async (req: AuthRequest, res: Response) => {
   try {
     const id = Number(req.params.id);
-    const userId = req.user?.userId;
-    const userRole = req.user?.role;
+    const user = req.user; // On récupère l'objet user complet (id + role)
+
+    if (!user) return res.status(401).json({ error: "Utilisateur non authentifié" });
 
     // a. Vérifier si l'annonce existe
     const existingAnnonce = await prisma.annonce.findUnique({ where: { id } });
     if (!existingAnnonce) return res.status(404).json({ error: "Annonce introuvable" });
 
-    // b. Vérifier les droits : Soit Admin, soit l'Auteur
-    if (userRole !== 'ADMIN' && existingAnnonce.authorId !== userId) {
+    // b. Vérifier les droits via le Helper
+    // On passe l'utilisateur connecté et l'ID de l'auteur de l'annonce
+    if (!canEditOrDelete(user, existingAnnonce.authorId)) {
       return res.status(403).json({ error: "Vous n'avez pas le droit de modifier cette annonce" });
     }
 
     // c. Mise à jour
-    // Prisma ignorera les champs qui ne sont pas dans le modèle si req.body contient du surplus
     const updated = await prisma.annonce.update({
       where: { id },
       data: req.body
@@ -113,18 +137,21 @@ export const updateAnnonce = async (req: AuthRequest, res: Response) => {
   }
 };
 
-// 5. SUPPRESSION (DELETE /annonces/:id) - Auth + Propriétaire/Admin requis
+
+
+// SUPPRESSION (DELETE /annonces/:id) - Auth + Propriétaire/Admin requis
 export const deleteAnnonce = async (req: AuthRequest, res: Response) => {
   try {
     const id = Number(req.params.id);
-    const userId = req.user?.userId;
-    const userRole = req.user?.role;
+    const user = req.user;
+
+    if (!user) return res.status(401).json({ error: "Utilisateur non authentifié" });
 
     const existingAnnonce = await prisma.annonce.findUnique({ where: { id } });
     if (!existingAnnonce) return res.status(404).json({ error: "Annonce introuvable" });
 
-    // Vérification des droits
-    if (userRole !== 'ADMIN' && existingAnnonce.authorId !== userId) {
+    // Vérification des droits via le Helper
+    if (!canEditOrDelete(user, existingAnnonce.authorId)) {
       return res.status(403).json({ error: "Interdit : Seul l'auteur ou un Admin peut supprimer." });
     }
 
