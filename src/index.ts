@@ -1,4 +1,3 @@
-/*import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
@@ -44,4 +43,4 @@ app.use('/auth', authRoutes);
 app.listen(PORT, () => {
   console.log(`Serveur démarré sur http://localhost:${PORT}`);
   console.log(`Documentation disponible sur http://localhost:${PORT}/api-docs`);
-});*/
+});

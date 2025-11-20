@@ -45,7 +45,7 @@ components:
 
     # Modèle Annonce Immobilière
     # Définit à quoi ressemble une Annonce
-    # Quand on voudra dire "Cette route renvoie une annonce",
+    # Quand on voudra dire "Cette route renvoie une annonce", 
     # on écrira juste $ref: '#/components/schemas/Annonce' au lieu de tout réécrire.
     Annonce:
       type: object
@@ -74,9 +74,9 @@ components:
 # ROUTES (ENDPOINTS REST)
 # ---------------------------------------------------------
 paths:
-  # Liste de toutes les actions possibles sur notre API
-  # Chaque bloc correspond à une URL (/auth/login, /annonces)
-  # et à l'intérieur on définit les méthodes HTTP(get,post,put,delete)
+# Liste de toutes les actions possibles sur notre API
+# Chaque bloc correspond à une URL (/auth/login, /annonces) 
+# et à l'intérieur on définit les méthodes HTTP(get,post,put,delete)
 
   # AUTHENTIFICATION
   /auth/signup:
@@ -147,7 +147,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
+                $ref: '#/components/schemas/User'
         401:
           description: Non authentifié (Token manquant ou invalide)
 
@@ -177,14 +177,14 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Annonce"
+                  $ref: '#/components/schemas/Annonce'
 
     post:
       summary: Création d'une annonce
-      tags: [Annonces] # Pour ranger la doc dans la catégorie "Annonces"
+      tags: [Annonces]  # Pour ranger la doc dans la catégorie "Annonces"
       security:
-        - bearerAuth: [] # Pour le faire, il faut être connecté (JWT requis)
-
+        - bearerAuth: []  # Pour le faire, il faut être connecté (JWT requis)
+      
       # Ce que le client envoie (la requête)
       requestBody:
         required: true
@@ -208,7 +208,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Annonce"
+                $ref: '#/components/schemas/Annonce'
         401: # Erreur Auth
           description: Non authentifié
         403: # Erreur Droits
@@ -219,11 +219,11 @@ paths:
       summary: Détails d'une annonce spécifique
       tags: [Annonces]
       parameters:
-        - in: path # Le paramètre est dans l'URL (exp : /annonces/15)
-          name: id # Le paramètre s'appelle "id"
+        - in: path  # Le paramètre est dans l'URL (exp : /annonces/15)
+          name: id  # Le paramètre s'appelle "id"
           schema:
             type: integer # c'est un nombre entier
-          required: true # il est obligatoire
+          required: true  # il est obligatoire
           description: ID de l'annonce
       responses:
         200:
@@ -231,7 +231,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Annonce"
+                $ref: '#/components/schemas/Annonce'
         404:
           description: Annonce non trouvée
 
@@ -251,7 +251,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Annonce"
+              $ref: '#/components/schemas/Annonce'
       responses:
         200:
           description: Annonce mise à jour
