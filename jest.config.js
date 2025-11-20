@@ -2,7 +2,9 @@
 module.exports = {
     preset: 'ts-jest',
     testEnvironment: 'node',
-    testMatch: ['**/tests/*.test.ts'],
+    // Match tests directly under `tests/` and in any nested subfolder
+    // Cherche tous les tests dans `tests/` et ses sous-dossiers
+    testMatch: ['**/tests/**/*.test.ts'],
 
     // On laisse 30 secondes max par test
     testTimeout: 30000,
