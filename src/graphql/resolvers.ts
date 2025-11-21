@@ -67,28 +67,39 @@ export const resolvers = {
 
     // 2. MODIFICATION
     updateAnnonce: async (_: any, args: any, context: any) => {
-      if (!context.user) throw new Error('Non authentifié');
+      try {
+        // 1. Sécurité : Utilisateur connecté
+        if (!context.user) throw new Error('Non authentifié');
 
-      const { id, ...dataToUpdate } = args; // On sépare l'ID des données
+        const { id, ...dataToUpdate } = args; // On sépare l'ID des données à modifier
 
-      // A. Vérifier l'existence et l'auteur
-      const annonce = await prisma.annonce.findUnique({ where: { id } });
-      if (!annonce) throw new Error('Annonce non trouvée');
+        // 2. Vérifier l'existence de l'annonce
+        const annonce = await prisma.annonce.findUnique({ where: { id } });
+        if (!annonce) throw new Error('Annonce non trouvée');
 
-      // B. Vérifier les droits (Admin ou Auteur)
-      const isAuthor = annonce.authorId === context.user.userId;
-      const isAdmin = context.user.role === 'ADMIN';
+        // 3. Vérifier les droits (Admin ou Auteur)
+        const isAuthor = annonce.authorId === context.user.userId;
+        const isAdmin = context.user.role === 'ADMIN';
 
-      if (!isAuthor && !isAdmin) {
-        throw new Error('Accès interdit : Vous n\'êtes pas l\'auteur');
+        if (!isAuthor && !isAdmin) {
+          throw new Error("Accès interdit : Vous n'avez pas le droit de modifier cette annonce.");
+        }
+
+        // 4. Mise à jour
+        return await prisma.annonce.update({
+          where: { id },
+          data: {
+            ...dataToUpdate, // Applique tous les champs envoyés (titre, prix, etc.)
+            // Si on veut mettre à jour la date de modif manuellement :
+            // updatedAt: new Date() (Prisma le fait souvent tout seul via @updatedAt)
+          },
+          include: { author: true, photos: true }
+        });
+
+      } catch (error: any) {
+        console.error("Erreur GraphQL updateAnnonce:", error);
+        throw new Error(error.message || "Erreur serveur lors de la modification");
       }
-
-      // C. Mise à jour
-      return await prisma.annonce.update({
-        where: { id },
-        data: dataToUpdate,
-        include: { author: true }
-      });
     },
 
     // 3. SUPPRESSION
