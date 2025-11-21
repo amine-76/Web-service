@@ -37,26 +37,90 @@ export const resolvers = {
   },
 
   Mutation: {
-    // 4. Création d'annonce (Protégé)
     createAnnonce: async (_: any, args: any, context: any) => {
-      if (!context.user) throw new Error('Non authentifié');
+      // 1. Sécurité : Vérifier si l'utilisateur est connecté
+      if (!context.user) {
+        throw new Error('Non authentifié');
+      }
 
+      // 2. Appel Prisma
       return await prisma.annonce.create({
         data: {
           titre: args.titre,
           description: args.description,
           prix: args.prix,
-          type: 'VENTE',
-          // On utilise 'connect' pour lier l'utilisateur proprement
+          type: args.type, // <--- On passe le type reçu (VENTE ou LOCATION)
+          
+          // Champs obligatoires avec valeurs par défaut
+          dateDispo: new Date(), 
+          statutPub: 'NONPUBLIEE',
+          statutBien: 'DISPONIBLE',
+
+          // 3. Liaison avec l'auteur (via le token)
           author: {
             connect: { id: Number(context.user.userId) }
-          },
-          dateDispo: new Date(),
+          }
         },
         include: { author: true }
       });
+    },
+
+    // 2. MODIFICATION
+    updateAnnonce: async (_: any, args: any, context: any) => {
+      try {
+        // 1. Sécurité : Utilisateur connecté
+        if (!context.user) throw new Error('Non authentifié');
+
+        const { id, ...dataToUpdate } = args; // On sépare l'ID des données à modifier
+
+        // 2. Vérifier l'existence de l'annonce
+        const annonce = await prisma.annonce.findUnique({ where: { id } });
+        if (!annonce) throw new Error('Annonce non trouvée');
+
+        // 3. Vérifier les droits (Admin ou Auteur)
+        const isAuthor = annonce.authorId === context.user.userId;
+        const isAdmin = context.user.role === 'ADMIN';
+
+        if (!isAuthor && !isAdmin) {
+          throw new Error("Accès interdit : Vous n'avez pas le droit de modifier cette annonce.");
+        }
+
+        // 4. Mise à jour
+        return await prisma.annonce.update({
+          where: { id },
+          data: {
+            ...dataToUpdate, // Applique tous les champs envoyés (titre, prix, etc.)
+            // Si on veut mettre à jour la date de modif manuellement :
+            // updatedAt: new Date() (Prisma le fait souvent tout seul via @updatedAt)
+          },
+          include: { author: true, photos: true }
+        });
+
+      } catch (error: any) {
+        console.error("Erreur GraphQL updateAnnonce:", error);
+        throw new Error(error.message || "Erreur serveur lors de la modification");
+      }
+    },
+
+    // 3. SUPPRESSION
+    deleteAnnonce: async (_: any, args: { id: number }, context: any) => {
+      if (!context.user) throw new Error('Non authentifié');
+
+      // A. Vérifier l'existence
+      const annonce = await prisma.annonce.findUnique({ where: { id: args.id } });
+      if (!annonce) throw new Error('Annonce non trouvée');
+
+      // B. Vérifier les droits
+      const isAuthor = annonce.authorId === context.user.userId;
+      const isAdmin = context.user.role === 'ADMIN';
+
+      if (!isAuthor && !isAdmin) {
+        throw new Error('Accès interdit');
+      }
+
+      // C. Suppression
+      await prisma.annonce.delete({ where: { id: args.id } });
+      return true;
     }
-    
-    // Vous ajouterez updateAnnonce et deleteAnnonce ici plus tard...
   }
 };
