@@ -62,9 +62,4 @@ app.use('/annonces', annoncesRoutes); // On branche le routeur sur l'URL /annonc
 app.use('/auth', authRoutes);
 
 
-// Démarrage du serveur
-app.listen(PORT, () => {
-  console.log(`Serveur REST démarré sur http://localhost:${PORT}`);
-  console.log(`Serveur GraphQL démarré sur http://localhost:${PORT}/graphql`);
-  console.log(`Documentation Swagger disponible sur http://localhost:${PORT}/api-docs`);
-});
+export default app;
