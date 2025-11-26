@@ -1,4 +1,4 @@
-// Il ne gère plus que les codes HTTP et appelle le service
+// Il ne gère plus que les requêtes HTTP et appelle le service
 import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import * as authService from '../services/authService';

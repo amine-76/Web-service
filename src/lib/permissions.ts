@@ -1,5 +1,3 @@
-// src/lib/permissions.ts
-
 // Pour éviter d'écrire if (admin || auteur) partout, on crée une petite fonction helper.
 
 /**

@@ -1,5 +1,5 @@
 // On n'importe plus Prisma, mais le SERVICE
-import * as annonceService from '../services/annoncesService';
+import * as annonceService from '../services/annonces.service';
 import * as userService from '../services/authService';
 import prisma from '../client'; 
 
@@ -8,9 +8,10 @@ export const resolvers = {
     // --- UTILISATION DU SERVICE ---
     annonces: async (_: any, args: { page?: number; limit?: number }) => {
       const { page = 1, limit = 10 } = args;
-      // On appelle la MÊME fonction que le contrôleur REST
+      // Le service renvoie { data: [...], meta: {...} }
       const result = await annonceService.getAllAnnonces(page, limit);
-      return result.annonces; 
+    
+      return result.data; 
     },
 
     annonce: async (_: any, args: { id: number }) => {
@@ -29,18 +30,23 @@ export const resolvers = {
     createAnnonce: async (_: any, args: any, context: any) => {
       if (!context.user) throw new Error('Non authentifié');
       
-      // Le service contient déjà la logique Prisma
-      return await annonceService.createAnnonce(args, context.user.userId);
+      // CORRECTION : On passe userId en PREMIER, et args (les données) en SECOND
+      return await annonceService.createAnnonce(context.user.userId, args);
     },
 
     updateAnnonce: async (_: any, args: any, context: any) => {
       if (!context.user) throw new Error('Non authentifié');
       const { id, ...data } = args;
       
-      // Le service contient déjà la vérification des droits (canEditOrDelete)
-      // On doit juste mapper l'erreur du service vers une erreur GraphQL si besoin
       try {
-        return await annonceService.updateAnnonce(id, data, context.user);
+        // CORRECTION : On passe userId et role séparément, et data à la fin
+        // Signature du service : (id, userId, role, data)
+        return await annonceService.updateAnnonce(
+          id, 
+          context.user.userId, 
+          context.user.role, 
+          data
+        );
       } catch (error: any) {
         if (error.message === "FORBIDDEN") throw new Error("Accès interdit");
         if (error.message === "NOT_FOUND") throw new Error("Annonce non trouvée");
@@ -52,7 +58,13 @@ export const resolvers = {
       if (!context.user) throw new Error('Non authentifié');
       
       try {
-        return await annonceService.deleteAnnonce(args.id, context.user);
+        // CORRECTION : On passe userId et role séparément
+        // Signature du service : (id, userId, role)
+        return await annonceService.deleteAnnonce(
+          args.id, 
+          context.user.userId, 
+          context.user.role
+        );
       } catch (error: any) {
         if (error.message === "FORBIDDEN") throw new Error("Accès interdit");
         if (error.message === "NOT_FOUND") throw new Error("Annonce non trouvée");

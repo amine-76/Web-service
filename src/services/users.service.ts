@@ -1,3 +1,5 @@
+// Service de gestion des utilisateurs pour les admins
+
 import prisma from '../client';
 import bcrypt from 'bcrypt';
 import { Role } from '@prisma/client'; // Assure-toi que Role est bien importé
