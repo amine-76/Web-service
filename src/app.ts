@@ -37,6 +37,7 @@ const yoga = createYoga({
   },
   // Endpoint où Yoga sera accessible
   graphqlEndpoint: '/graphql',
+  maskedErrors: false // Permet de voir les vrais messages d'erreur (comme "Non authentifié")
 });
 
 

@@ -154,5 +154,7 @@ export const deleteAnnonce = async (id: number, userId: number, role: string) =>
         throw new Error("FORBIDDEN");
     }
 
-    return prisma.annonce.delete({ where: { id } });
+    await prisma.annonce.delete({ where: { id } });
+    
+    return true;
 };
