@@ -5,7 +5,7 @@ import jwt from 'jsonwebtoken';
 
 // === 1. MOCKER LES DÉPENDANCES ===
 // On empêche le test de toucher à la vraie BDD
-jest.mock('../../client', () => ({
+jest.mock('../src/client', () => ({
   __esModule: true,
   default: {
     user: {
