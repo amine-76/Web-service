@@ -1,35 +1,31 @@
 import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
-import * as annonceService from '../services/annoncesService';
+// On importe TOUTES les fonctions du service sous le nom "AnnonceService"
+import * as AnnonceService from '../services/annonces.service';
 
+// 1. LISTE (GET /annonces)
 export const getAnnonces = async (req: Request, res: Response) => {
   try {
     const page = Number(req.query.page) || 1;
     const limit = Number(req.query.limit) || 10;
 
-    const result = await annonceService.getAllAnnonces(page, limit);
+    // Appel au Service pour récupérer les données + métadonnées
+    const result = await AnnonceService.getAllAnnonces(page, limit);
 
-    res.status(200).json({
-      data: result.annonces,
-      meta: {
-        total: result.total,
-        page,
-        limit,
-        totalPages: Math.ceil(result.total / limit)
-      }
-    });
-
+    res.status(200).json(result);
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Erreur lors de la récupération des annonces" });
   }
 };
 
-
+// 2. DÉTAILS (GET /annonces/:id)
 export const getAnnonceById = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
-    const annonce = await annonceService.getAnnonceById(id);
+
+    // Appel au Service
+    const annonce = await AnnonceService.getAnnonceById(id);
 
     if (!annonce) {
       return res.status(404).json({ error: "Annonce non trouvée" });
@@ -41,75 +37,77 @@ export const getAnnonceById = async (req: Request, res: Response) => {
   }
 };
 
-
-// CRÉATION (POST /annonces)
+// 3. CRÉATION (POST /annonces) - Auth requise
 export const createAnnonce = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.userId;
+    if (!userId) return res.status(401).json({ error: "Non authentifié" });
 
-    if (!userId) return res.status(401).json({ error: "Utilisateur non authentifié" });
-
-    // Appel du service (qui gère la date, le type, etc.)
-    const newAnnonce = await annonceService.createAnnonce(req.body, userId);
+    // Appel au Service avec l'ID de l'utilisateur et le corps de la requête
+    // Le service gérera la validation des types et les valeurs par défaut
+    const newAnnonce = await AnnonceService.createAnnonce(userId, req.body);
 
     res.status(201).json(newAnnonce);
-  } catch (error) {
+  } catch (error: any) {
     console.error(error);
-    // Votre message d'erreur original
-    res.status(400).json({ error: "Erreur lors de la création. Vérifiez que 'type', 'titre' et 'prix' sont bien présents." });
+    // Si le service lance une erreur (ex: prix invalide), on renvoie 400
+    res.status(400).json({ error: error.message || "Erreur lors de la création" });
   }
 };
 
-
-// MODIFICATION (PUT /annonces/:id)
+// 4. MODIFICATION (PUT /annonces/:id) - Auth + Propriétaire/Admin requis
 export const updateAnnonce = async (req: AuthRequest, res: Response) => {
   try {
     const id = Number(req.params.id);
-    const user = req.user; 
+    const userId = req.user?.userId;
+    const role = req.user?.role || '';
 
-    if (!user) return res.status(401).json({ error: "Utilisateur non authentifié" });
+    if (!userId) return res.status(401).json({ error: "Non authentifié" });
 
-    // Appel du service
-    const updated = await annonceService.updateAnnonce(id, req.body, user);
+    // Appel au Service
+    const updated = await AnnonceService.updateAnnonce(id, userId, role, req.body);
 
     res.json(updated);
 
   } catch (error: any) {
-    // On garde vos messages d'erreur EXACTS
+    // Gestion des erreurs spécifiques levées par le service
     if (error.message === "NOT_FOUND") {
-        return res.status(404).json({ error: "Annonce introuvable" });
+      return res.status(404).json({ error: "Annonce introuvable" });
     }
     if (error.message === "FORBIDDEN") {
-        return res.status(403).json({ error: "Vous n'avez pas le droit de modifier cette annonce" });
+      return res.status(403).json({ error: "Accès interdit : Vous n'avez pas les droits" });
     }
-    
+
+    console.error(error);
     res.status(500).json({ error: "Erreur lors de la modification" });
   }
 };
 
-
-// SUPPRESSION (DELETE /annonces/:id)
+// 5. SUPPRESSION (DELETE /annonces/:id) - Auth + Propriétaire/Admin requis
 export const deleteAnnonce = async (req: AuthRequest, res: Response) => {
   try {
     const id = Number(req.params.id);
-    const user = req.user;
+    const userId = req.user?.userId;
+    const role = req.user?.role || '';
 
-    if (!user) return res.status(401).json({ error: "Utilisateur non authentifié" });
+    if (!userId) return res.status(401).json({ error: "Non authentifié" });
 
-    // Appel du service
-    await annonceService.deleteAnnonce(id, user);
+    // Appel au Service
+    await AnnonceService.deleteAnnonce(id, userId, role);
 
+    // 204 No Content (Succès)
     res.status(204).send();
 
   } catch (error: any) {
-    // On garde vos messages d'erreur EXACTS
+    // Gestion des erreurs spécifiques
     if (error.message === "NOT_FOUND") {
-        return res.status(404).json({ error: "Annonce introuvable" });
+      return res.status(404).json({ error: "Annonce introuvable" });
     }
     if (error.message === "FORBIDDEN") {
-        return res.status(403).json({ error: "Interdit : Seul l'auteur ou un Admin peut supprimer." });
+      return res.status(403).json({ error: "Accès interdit : Vous n'avez pas les droits" });
     }
 
+    console.error(error);
     res.status(500).json({ error: "Erreur lors de la suppression" });
   }
 };
