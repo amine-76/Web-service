@@ -40,7 +40,7 @@ export const getAllAnnonces = async (page: number, limit: number) => {
         take: limit,
         orderBy: { createdAt: 'desc' },
         include: {
-            author: { select: { id: true, name: true, email: true } },
+            author: { select: { id: true, name: true, email: true, role: true } },
             photos: true
         }
     });
@@ -65,7 +65,7 @@ export const getAnnonceById = async (id: number) => {
     return prisma.annonce.findUnique({
         where: { id },
         include: {
-            author: { select: { id: true, name: true, email: true } },
+            author: { select: { id: true, name: true, email: true, role: true } },
             photos: true
         }
     });
