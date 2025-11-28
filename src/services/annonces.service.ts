@@ -40,7 +40,7 @@ export const getAllAnnonces = async (page: number, limit: number) => {
         take: limit,
         orderBy: { createdAt: 'desc' },
         include: {
-            author: { select: { id: true, name: true, email: true } },
+            author: { select: { id: true, name: true, email: true, role: true } },
             photos: true
         }
     });
@@ -65,7 +65,7 @@ export const getAnnonceById = async (id: number) => {
     return prisma.annonce.findUnique({
         where: { id },
         include: {
-            author: { select: { id: true, name: true, email: true } },
+            author: { select: { id: true, name: true, email: true, role: true } },
             photos: true
         }
     });
@@ -94,6 +94,10 @@ export const createAnnonce = async (userId: number, data: CreateAnnonceInput) =>
             // Valeurs par défaut gérées par Prisma si non fournies, ou on peut les forcer ici
             statutPub: data.statutPub || 'NONPUBLIEE',
             statutBien: data.statutBien || 'DISPONIBLE'
+        },
+        include: { 
+            author: true,
+            photos: true 
         }
     });
 };
@@ -137,7 +141,11 @@ export const updateAnnonce = async (id: number, userId: number, role: string, da
     // 4. Exécuter la mise à jour
     return prisma.annonce.update({
         where: { id },
-        data: updateData
+        data: updateData,
+        include: { 
+            author: true,
+            photos: true 
+        }
     });
 };
 
@@ -154,5 +162,7 @@ export const deleteAnnonce = async (id: number, userId: number, role: string) =>
         throw new Error("FORBIDDEN");
     }
 
-    return prisma.annonce.delete({ where: { id } });
+    await prisma.annonce.delete({ where: { id } });
+    
+    return true;
 };
