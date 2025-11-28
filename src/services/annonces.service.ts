@@ -94,6 +94,10 @@ export const createAnnonce = async (userId: number, data: CreateAnnonceInput) =>
             // Valeurs par défaut gérées par Prisma si non fournies, ou on peut les forcer ici
             statutPub: data.statutPub || 'NONPUBLIEE',
             statutBien: data.statutBien || 'DISPONIBLE'
+        },
+        include: { 
+            author: true,
+            photos: true 
         }
     });
 };
@@ -137,7 +141,11 @@ export const updateAnnonce = async (id: number, userId: number, role: string, da
     // 4. Exécuter la mise à jour
     return prisma.annonce.update({
         where: { id },
-        data: updateData
+        data: updateData,
+        include: { 
+            author: true,
+            photos: true 
+        }
     });
 };
 
