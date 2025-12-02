@@ -47,6 +47,9 @@ const typeDefs = /* GraphQL */ `
       description: String!, 
       prix: Float!, 
       type: BienType! 
+      dateDispo: String
+      statutPub: String
+      statutBien: String
     ): Annonce
 
 
@@ -59,6 +62,7 @@ const typeDefs = /* GraphQL */ `
       type: BienType
       statutPub: String
       statutBien: String
+      dateDispo: String
     ): Annonce
     
     # Suppression : renvoie true si succès
