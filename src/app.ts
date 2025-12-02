@@ -13,7 +13,7 @@ import authRoutes from './routes/auth';
 
 const app = express();
 const PORT = 3001; // On utilise 3001 pour ne pas entrer en conflit avec Next.js (3000)
-const JWT_SECRET = process.env.JWT_SECRET || 'secret_temporaire_dev';
+const JWT_SECRET = process.env.JWT_SECRET || 'secret_dev_insecure';
 
 
 // Configuration de Yoga
@@ -22,8 +22,11 @@ const yoga = createYoga({
   // Configuration du contexte (pour l'authentification)
   context: async ({ request }) => {
     // Récupérer le token dans le header 'Authorization: Bearer <token>'
-    const token = request.headers.get('authorization')?.split(' ')[1];
-    
+    const authHeader = request.headers.get('authorization');
+    const token = authHeader?.split(' ')[1];
+
+    // (no debug logging)
+
     if (token) {
       try {
         // Si le token est valide, on ajoute le user au contexte

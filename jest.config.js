@@ -9,10 +9,10 @@ module.exports = {
     // On laisse 30 secondes max par test
     testTimeout: 30000,
 
-    // === CORRECTION ICI ===
-    // Il faut absolument décommenter cette ligne !
     // Cela oblige Jest à fermer les processus ouverts (Prisma, Express) à la fin.
     forceExit: true,
 
     verbose: true,
+
+    setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
 };
