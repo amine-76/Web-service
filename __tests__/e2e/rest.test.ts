@@ -1,8 +1,8 @@
 //Ce test valide le parcours d'un utilisateur complet via les routes HTTP classiques. 
 
 import request from 'supertest';
-import app from '../src/app';
-import prisma from '../src/client';
+import app from '../../src/app';
+import prisma from '../../src/client';
 
 describe('🚀 Scénario E2E : REST API', () => {
     let token: string;

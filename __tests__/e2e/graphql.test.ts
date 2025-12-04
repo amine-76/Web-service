@@ -1,6 +1,6 @@
 import request from 'supertest';
-import app from "../src/app";
-import prisma from '../src/client';
+import app from "../../src/app";
+import prisma from '../../src/client';
 
 describe('🚀 Scénario E2E : GraphQL', () => {
     let token: string;

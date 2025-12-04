@@ -1,18 +1,11 @@
 /** @type {import('ts-jest').JestConfigWithTsJest} */
 module.exports = {
-    preset: 'ts-jest',
-    testEnvironment: 'node',
-    // Match tests directly under `tests/` and in any nested subfolder
-    // Cherche tous les tests dans `tests/` et ses sous-dossiers
-    testMatch: ['**/tests/**/*.test.ts'],
-
-    // On laisse 30 secondes max par test
-    testTimeout: 30000,
-
-    // Cela oblige Jest à fermer les processus ouverts (Prisma, Express) à la fin.
-    forceExit: true,
-
-    verbose: true,
-
-    setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
+  preset: 'ts-jest',
+  testEnvironment: 'node',
+  // Cherche tous les fichiers .test.ts
+  testMatch: ['**/__tests__/**/*.test.ts'],
+  // MAIS ignore ceux qui sont dans le dossier e2e (pour ne pas les lancer en double)
+  testPathIgnorePatterns: ['/e2e/'], 
+  verbose: true,
+  forceExit: true,
 };
