@@ -378,7 +378,8 @@ authorize(['AGENT', 'ADMIN'])(req, res, next)
 
 ## 👥 Auteurs
 
-- **Amine Cheikh** - Développement complet
+- **Amine Cheikh**
+- **Mohamed Ilias RIZK**
 
 ---
 
