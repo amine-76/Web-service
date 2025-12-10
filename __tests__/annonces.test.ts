@@ -1,8 +1,7 @@
 import * as AnnonceService from '../src/services/annonces.service';
 import prisma from '../src/client';
-import { canEditOrDelete } from '../src/lib/permissions';
 
-// === 1. MOCKER PRISMA ===
+// On mock Prisma pour ne pas toucher à la vraie BDD
 jest.mock('../src/client', () => ({
     __esModule: true,
     default: {
@@ -17,133 +16,81 @@ jest.mock('../src/client', () => ({
     }
 }));
 
-// === 2. MOCKER LES PERMISSIONS ===
-// On prend le contrôle de la fonction de vérification des droits
-jest.mock('../src/lib/permissions', () => ({
-    canEditOrDelete: jest.fn()
-}));
-
-describe('🏗️ Service : Annonces', () => {
+describe('🏗️ Service : Annonces (Logique Pure)', () => {
 
     afterEach(() => {
         jest.clearAllMocks();
     });
 
-    // ---------------------------------------------------------
-    // 1. TEST PAGINATION (getAll)
-    // ---------------------------------------------------------
+    // 1. PAGINATION
     describe('getAllAnnonces', () => {
-        it('Doit calculer correctement le skip pour la page 2', async () => {
-            // GIVEN
+        it('Doit calculer le skip correctement', async () => {
             (prisma.annonce.findMany as jest.Mock).mockResolvedValue([]);
             (prisma.annonce.count as jest.Mock).mockResolvedValue(0);
 
-            // WHEN
-            await AnnonceService.getAllAnnonces(2, 10); // Page 2, Limit 10
+            await AnnonceService.getAllAnnonces(2, 10); // Page 2
 
-            // THEN
             expect(prisma.annonce.findMany).toHaveBeenCalledWith(expect.objectContaining({
-                skip: 10, // (2-1) * 10
+                skip: 10, // (2-1)*10
                 take: 10
             }));
         });
     });
 
-    // ---------------------------------------------------------
-    // 2. TEST CRÉATION (Validation implicite)
-    // ---------------------------------------------------------
+    // 2. CRÉATION
     describe('createAnnonce', () => {
-        it('Doit créer une annonce et gérer la date par défaut', async () => {
-            // GIVEN
+        it('Doit créer une annonce avec les données fournies', async () => {
+            const userId = 1;
             const input = {
-                titre: "Super Bien",
+                titre: "Test",
                 description: "Desc",
                 prix: 1000,
                 type: "VENTE" as const,
-                // AJOUT DE dateDispo POUR CORRIGER L'ERREUR TYPESCRIPT
                 dateDispo: new Date().toISOString()
             };
-            (prisma.annonce.create as jest.Mock).mockResolvedValue({ id: 1, ...input });
 
-            // WHEN
-            await AnnonceService.createAnnonce(99, input);
+            // Mock du retour Prisma
+            (prisma.annonce.create as jest.Mock).mockResolvedValue({ id: 1, ...input, authorId: userId });
 
-            // THEN
-            expect(prisma.annonce.create).toHaveBeenCalledWith(expect.objectContaining({
+            const res = await AnnonceService.createAnnonce(userId, input);
+
+            expect(prisma.annonce.create).toHaveBeenCalledWith({
                 data: expect.objectContaining({
-                    authorId: 99,
-                    // On vérifie que la date est bien traitée (soit celle fournie, soit une date par défaut)
-                    dateDispo: expect.any(Date)
-                })
-            }));
+                    titre: "Test",
+                    authorId: userId,
+                    statutPub: "NONPUBLIEE" // Valeur par défaut attendue
+                }),
+                include: expect.any(Object)
+            });
         });
     });
 
-    // ---------------------------------------------------------
-    // 3. TEST RÈGLES MÉTIER (Permissions)
-    // ---------------------------------------------------------
+    // 3. MISE À JOUR (Sans vérification de droits ici !)
     describe('updateAnnonce', () => {
+        it('Doit mettre à jour les champs donnés', async () => {
+            const id = 10;
+            const updateData = { prix: 2000 };
 
-        it('❌ Doit lancer une erreur FORBIDDEN si l\'utilisateur n\'a pas le droit', async () => {
-            // GIVEN
-            // L'annonce existe
-            (prisma.annonce.findUnique as jest.Mock).mockResolvedValue({ id: 10, authorId: 5 });
+            (prisma.annonce.update as jest.Mock).mockResolvedValue({ id, ...updateData });
 
-            // MAIS la permission est refusée (ex: Agent A veut modifier l'annonce de Agent B)
-            (canEditOrDelete as jest.Mock).mockReturnValue(false);
+            await AnnonceService.updateAnnonce(id, updateData);
 
-            // WHEN / THEN
-            await expect(
-                AnnonceService.updateAnnonce(10, 99, 'AGENT', { titre: 'Hack' })
-            ).rejects.toThrow("FORBIDDEN");
-
-            // Vérification : Aucune modif en base
-            expect(prisma.annonce.update).not.toHaveBeenCalled();
-        });
-
-        it('✅ Doit mettre à jour si l\'utilisateur est le propriétaire', async () => {
-            // GIVEN
-            (prisma.annonce.findUnique as jest.Mock).mockResolvedValue({ id: 10, authorId: 99 });
-
-            // Permission accordée
-            (canEditOrDelete as jest.Mock).mockReturnValue(true);
-            (prisma.annonce.update as jest.Mock).mockResolvedValue({ id: 10, titre: 'Update' });
-
-            // WHEN
-            const res = await AnnonceService.updateAnnonce(10, 99, 'AGENT', { titre: 'Update' });
-
-            // THEN
-            expect(res.titre).toBe('Update');
-            expect(prisma.annonce.update).toHaveBeenCalled();
-        });
-
-        it('❌ Doit lancer NOT_FOUND si l\'annonce n\'existe pas', async () => {
-            // GIVEN
-            (prisma.annonce.findUnique as jest.Mock).mockResolvedValue(null);
-
-            // WHEN / THEN
-            await expect(
-                AnnonceService.updateAnnonce(999, 1, 'ADMIN', {})
-            ).rejects.toThrow("NOT_FOUND");
+            expect(prisma.annonce.update).toHaveBeenCalledWith({
+                where: { id },
+                data: expect.objectContaining({ prix: 2000 }),
+                include: expect.any(Object)
+            });
         });
     });
 
-    // ---------------------------------------------------------
-    // 4. TEST SUPPRESSION (Permissions)
-    // ---------------------------------------------------------
+    // 4. SUPPRESSION
     describe('deleteAnnonce', () => {
-        it('✅ Doit supprimer si on est ADMIN', async () => {
-            // GIVEN
-            (prisma.annonce.findUnique as jest.Mock).mockResolvedValue({ id: 10, authorId: 5 });
-            // Permission accordée (car Admin)
-            (canEditOrDelete as jest.Mock).mockReturnValue(true);
+        it('Doit supprimer l\'annonce', async () => {
+            (prisma.annonce.delete as jest.Mock).mockResolvedValue({ id: 5 });
 
-            // WHEN
-            await AnnonceService.deleteAnnonce(10, 777, 'ADMIN');
+            await AnnonceService.deleteAnnonce(5);
 
-            // THEN
-            expect(prisma.annonce.delete).toHaveBeenCalledWith({ where: { id: 10 } });
+            expect(prisma.annonce.delete).toHaveBeenCalledWith({ where: { id: 5 } });
         });
     });
-
 });

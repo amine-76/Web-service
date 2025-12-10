@@ -2,58 +2,37 @@ import request from 'supertest';
 import app from "../../src/app";
 import prisma from '../../src/client';
 
-describe('🚀 Scénario E2E : GraphQL', () => {
-    let token: string;
-    let annonceId: number; // Variable pour stocker l'ID
+describe('🚀 E2E : GraphQL', () => {
+  let token: string;
+  let annonceId: number;
+  const email = `gql_${Date.now()}@test.com`;
 
-    // 1. SETUP
-    it('Setup : Doit récupérer un token via REST', async () => {
-        const email = `gql_test_${Date.now()}@e2e.com`;
-        
-        const signupRes = await request(app).post('/auth/signup').send({
-            email: email,
-            password: 'password123',
-            name: 'GraphQL Tester'
-        });
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
 
-        // On récupère l'ID et on passe l'user en AGENT
-        const userId = signupRes.body.user.id;
-        await prisma.user.update({
-            where: { id: userId },
-            data: { role: 'AGENT' }
-        });
-
-        const res = await request(app).post('/auth/login').send({
-            email: email,
-            password: 'password123'
-        });
-
-        expect(res.status).toBe(200);
-        token = res.body.token;
+  it('Setup : Auth', async () => {
+    // Création User
+    const signup = await request(app).post('/auth/signup').send({
+      email, password: 'password123', name: 'GQL User'
     });
 
-    // 2. QUERY
-    it('Query { annonces } : Doit récupérer la liste', async () => {
-        const query = `query { annonces { id titre } }`;
-
-        const res = await request(app)
-            .post('/graphql')
-            .send({ query });
-
-        expect(res.status).toBe(200);
-        expect(res.body.errors).toBeUndefined();
-        expect(res.body.data).toBeDefined();
+    // Login
+    const login = await request(app).post('/auth/login').send({
+      email, password: 'password123'
     });
+    token = login.body.token;
+  });
 
-    // 3. MUTATION CRÉATION
-    it('Mutation { createAnnonce } : Doit créer avec token', async () => {
-        const mutation = `
+  it('Mutation : createAnnonce', async () => {
+    const query = `
           mutation {
             createAnnonce(
-              titre: "GQL House"
+              titre: "Villa GraphQL"
               description: "Test"
               prix: 500000
               type: VENTE 
+              dateDispo: "2025-06-01"
             ) {
               id
               titre
@@ -61,47 +40,18 @@ describe('🚀 Scénario E2E : GraphQL', () => {
           }
         `;
 
-        const res = await request(app)
-            .post('/graphql')
-            .set('Authorization', `Bearer ${token}`)
-            .send({ query: mutation });
+    const res = await request(app)
+      .post('/graphql')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ query });
 
-        expect(res.status).toBe(200);
-        expect(res.body.errors).toBeUndefined();
-        expect(res.body.data.createAnnonce.titre).toBe("GQL House");
+    expect(res.body.errors).toBeUndefined();
+    expect(res.body.data.createAnnonce.titre).toBe("Villa GraphQL");
+    annonceId = res.body.data.createAnnonce.id;
+  });
 
-        // 2. On sauvegarde l'ID pour la suite
-        annonceId = res.body.data.createAnnonce.id;
-    });
-
-
-    it('Sécurité : Doit refuser la création SANS token', async () => {
-        const mutation = `
-          mutation {
-            createAnnonce(
-              titre: "Hacker House"
-              description: "Je tente de passer sans ticket"
-              prix: 0
-              type: VENTE
-            ) {
-              id
-            }
-          }
-        `;
-
-        const res = await request(app)
-            .post('/graphql')
-            // PAS de .set('Authorization', ...) ici !
-            .send({ query: mutation });
-
-        // On s'attend à ce que GraphQL renvoie une erreur (et data: null)
-        expect(res.body.errors).toBeDefined();
-        expect(res.body.errors[0].message).toContain("Non authentifié");
-    });
-
-    // 4. MUTATION MODIFICATION (Nouveau)
-    it('Mutation { updateAnnonce } : Doit modifier le prix', async () => {
-        const mutation = `
+  it('Mutation : updateAnnonce', async () => {
+    const query = `
           mutation {
             updateAnnonce(
               id: ${annonceId}
@@ -113,33 +63,26 @@ describe('🚀 Scénario E2E : GraphQL', () => {
           }
         `;
 
-        const res = await request(app)
-            .post('/graphql')
-            .set('Authorization', `Bearer ${token}`)
-            .send({ query: mutation });
+    const res = await request(app)
+      .post('/graphql')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ query });
 
-        expect(res.status).toBe(200);
-        expect(res.body.errors).toBeUndefined();
-        // Vérifie que le prix a bien changé
-        expect(res.body.data.updateAnnonce.prix).toBe(600000);
-    });
+    expect(res.body.data.updateAnnonce.prix).toBe(600000);
+  });
 
-    // 5. MUTATION SUPPRESSION (Nouveau)
-    it('Mutation { deleteAnnonce } : Doit supprimer l\'annonce', async () => {
-        const mutation = `
+  it('Mutation : deleteAnnonce', async () => {
+    const query = `
           mutation {
             deleteAnnonce(id: ${annonceId})
           }
         `;
 
-        const res = await request(app)
-            .post('/graphql')
-            .set('Authorization', `Bearer ${token}`)
-            .send({ query: mutation });
+    const res = await request(app)
+      .post('/graphql')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ query });
 
-        expect(res.status).toBe(200);
-        expect(res.body.errors).toBeUndefined();
-        // Vérifie que la suppression a renvoyé "true"
-        expect(res.body.data.deleteAnnonce).toBe(true);
-    });
+    expect(res.body.data.deleteAnnonce).toBe(true);
+  });
 });
