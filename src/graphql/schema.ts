@@ -1,3 +1,5 @@
+// Le dictionnaire
+
 import { createSchema } from 'graphql-yoga';
 import { resolvers } from './resolvers';
 

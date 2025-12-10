@@ -12,7 +12,6 @@ import authRoutes from './routes/auth';
 
 
 const app = express();
-const PORT = 3001; // On utilise 3001 pour ne pas entrer en conflit avec Next.js (3000)
 const JWT_SECRET = process.env.JWT_SECRET || 'secret_dev_insecure';
 
 
@@ -62,6 +61,7 @@ app.get('/', (req, res) => {
   res.send('Bienvenue sur l\'API ImmoManager ! Allez sur /api-docs pour voir la doc.');
 });
 
+// Routes annonces et auth 
 app.use('/annonces', annoncesRoutes); // On branche le routeur sur l'URL /annonces
 app.use('/auth', authRoutes);
 

@@ -1,7 +1,8 @@
+// LA TRADUCTION
+
 // On n'importe plus Prisma, mais le SERVICE
 import * as annonceService from '../services/annonces.service';
 import * as userService from '../services/authService';
-import prisma from '../client'; 
 
 export const resolvers = {
   Query: {
@@ -10,8 +11,8 @@ export const resolvers = {
       const { page = 1, limit = 10 } = args;
       // Le service renvoie { data: [...], meta: {...} }
       const result = await annonceService.getAllAnnonces(page, limit);
-    
-      return result.data; 
+
+      return result.data;
     },
 
     annonce: async (_: any, args: { id: number }) => {
@@ -29,22 +30,22 @@ export const resolvers = {
     // --- UTILISATION DU SERVICE ---
     createAnnonce: async (_: any, args: any, context: any) => {
       if (!context.user) throw new Error('Non authentifié');
-      
-      // CORRECTION : On passe userId en PREMIER, et args (les données) en SECOND
+
+      //On passe userId en PREMIER, et args (les données) en SECOND
       return await annonceService.createAnnonce(context.user.userId, args);
     },
 
     updateAnnonce: async (_: any, args: any, context: any) => {
       if (!context.user) throw new Error('Non authentifié');
       const { id, ...data } = args;
-      
+
       try {
-        // CORRECTION : On passe userId et role séparément, et data à la fin
+        //  On passe userId et role séparément, et data à la fin
         // Signature du service : (id, userId, role, data)
         return await annonceService.updateAnnonce(
-          id, 
-          context.user.userId, 
-          context.user.role, 
+          id,
+          context.user.userId,
+          context.user.role,
           data
         );
       } catch (error: any) {
@@ -56,13 +57,13 @@ export const resolvers = {
 
     deleteAnnonce: async (_: any, args: { id: number }, context: any) => {
       if (!context.user) throw new Error('Non authentifié');
-      
+
       try {
         // CORRECTION : On passe userId et role séparément
         // Signature du service : (id, userId, role)
         return await annonceService.deleteAnnonce(
-          args.id, 
-          context.user.userId, 
+          args.id,
+          context.user.userId,
           context.user.role
         );
       } catch (error: any) {
