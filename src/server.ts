@@ -1,3 +1,5 @@
+// Ce fichier importe l'application configurée et lui dit d'écouter sur un port spécifique (3001)
+
 import app from './app';
 const PORT = 3001;
 

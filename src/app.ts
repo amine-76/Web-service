@@ -1,3 +1,5 @@
+// Ce fichier configure le serveur (il ne le lance pas)
+
 import express from 'express';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
@@ -23,8 +25,6 @@ const yoga = createYoga({
     // Récupérer le token dans le header 'Authorization: Bearer <token>'
     const authHeader = request.headers.get('authorization');
     const token = authHeader?.split(' ')[1];
-
-    // (no debug logging)
 
     if (token) {
       try {
