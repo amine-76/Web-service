@@ -1,7 +1,7 @@
 
 
 import { Request, Response } from 'express';
-import { checkRights } from '../lib/permissions'; // Import de notre Guard
+import { checkRights, checkCanCreate } from '../lib/permissions'; // Import de notre Guard
 import { AuthRequest } from '../middleware/auth';
 // On importe TOUTES les fonctions du service sous le nom "AnnonceService"
 import * as AnnonceService from '../services/annonces.service';
@@ -43,6 +43,9 @@ export const getAnnonceById = async (req: Request, res: Response) => {
 // 3. CRÉATION (POST /annonces) - Auth requise
 export const createAnnonce = async (req: AuthRequest, res: Response) => {
   try {
+
+    checkCanCreate(req.user);
+    
     const userId = req.user?.userId;
     if (!userId) return res.status(401).json({ error: "Non authentifié" });
 
