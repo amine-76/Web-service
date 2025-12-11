@@ -42,7 +42,7 @@ export const loginUser = async (data: any) => {
   const { email, password } = data;
 
   const user = await prisma.user.findUnique({ where: { email } });
-  
+
   // On groupe les erreurs pour ne pas donner d'indice
   if (!user || !(await bcrypt.compare(password, user.password))) {
     throw new Error("INVALID_CREDENTIALS");
@@ -58,10 +58,20 @@ export const loginUser = async (data: any) => {
   return token;
 };
 
-// 3. Logique de Profil
 export const getUserProfile = async (userId: number) => {
   return await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, email: true, name: true, role: true }
+    // C'est ICI que l'on fait techniquement la jointure SQL
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      annonces: {           // <--- On inclut les annonces
+        include: {        // <--- Et on inclut les photos dans les annonces
+          photos: true
+        }
+      }
+    }
   });
 };

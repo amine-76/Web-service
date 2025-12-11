@@ -27,7 +27,7 @@ export const resolvers = {
     // 1. CRÉATION
     createAnnonce: async (_: any, args: any, context: any) => {
       checkCanCreate(context.user);
-      
+
       // Le service reçoit l'ID user pour lier l'annonce, et les données
       return await annonceService.createAnnonce(context.user.userId, args);
     },
@@ -38,7 +38,7 @@ export const resolvers = {
 
       // ÉTAPE 1 : RÉCUPÉRER (On doit savoir à qui est l'annonce)
       const existingAnnonce = await annonceService.getAnnonceById(id);
-      
+
       if (!existingAnnonce) {
         throw new Error("Annonce non trouvée");
       }
@@ -54,7 +54,7 @@ export const resolvers = {
     // 3. SUPPRESSION
     deleteAnnonce: async (_: any, args: { id: number }, context: any) => {
       // ÉTAPE 1 : Récupérer le token (Fait automatiquement dans context)
-      
+
       // PRÉ-REQUIS : On doit récupérer l'annonce pour savoir à qui elle est
       const annonce = await annonceService.getAnnonceById(args.id);
       if (!annonce) throw new Error("Annonce introuvable");
