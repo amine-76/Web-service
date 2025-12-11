@@ -1,6 +1,6 @@
 import * as annonceService from '../services/annonces.service';
 import * as userService from '../services/authService';
-import { checkRights } from '../lib/permissions';
+import { checkRights, checkCanCreate } from '../lib/permissions';
 
 export const resolvers = {
   Query: {
@@ -26,8 +26,7 @@ export const resolvers = {
   Mutation: {
     // 1. CRÉATION
     createAnnonce: async (_: any, args: any, context: any) => {
-      // Pour la création, on vérifie juste l'authentification
-      if (!context.user) throw new Error('Non authentifié');
+      checkCanCreate(context.user);
       
       // Le service reçoit l'ID user pour lier l'annonce, et les données
       return await annonceService.createAnnonce(context.user.userId, args);
@@ -65,7 +64,8 @@ export const resolvers = {
       checkRights(context.user, annonce.authorId);
 
       // ÉTAPE 3 : Mise à jour métier
-      return await annonceService.deleteAnnonce(args.id);
+      await annonceService.deleteAnnonce(args.id);
+      return true;
     }
   }
 };
