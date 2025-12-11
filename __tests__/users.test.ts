@@ -8,15 +8,21 @@ jest.mock('../src/client', () => ({
 }));
 jest.mock('bcrypt', () => ({ hash: jest.fn() }));
 
-describe('👤 Service : Users', () => {
+describe(' Service : Users', () => {
     afterEach(() => jest.clearAllMocks());
 
-    it('createUser : rejeter email invalide', async () => {
-        await expect(UserService.createUser({ email: "bad", name: "Bob", password: "123" }))
+    it('createUser : Rejet email invalide', async () => {
+        await expect(UserService.createUser({ email: "bad", name: "Bob", password: "pass" }))
             .rejects.toThrow("INVALID_EMAIL");
     });
 
-    it('updateUser : hacher password si fourni', async () => {
+    it('createUser : Rejet email doublon', async () => {
+        (prisma.user.findUnique as jest.Mock).mockResolvedValue({ id: 1 });
+        await expect(UserService.createUser({ email: "exist@test.com", name: "Bob", password: "password123" }))
+            .rejects.toThrow("EMAIL_ALREADY_EXISTS");
+    });
+
+    it('updateUser : Hachage mot de passe', async () => {
         (prisma.user.findUnique as jest.Mock).mockResolvedValue({ id: 1 });
         (prisma.user.update as jest.Mock).mockResolvedValue({});
 

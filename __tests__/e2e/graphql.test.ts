@@ -2,7 +2,7 @@ import request from 'supertest';
 import app from "../../src/app";
 import prisma from '../../src/client';
 
-describe('🚀 E2E : GraphQL', () => {
+describe('Scénario E2E : GraphQL', () => {
   let token: string;
   let annonceId: number;
   const email = `gql_${Date.now()}@test.com`;
@@ -11,13 +11,17 @@ describe('🚀 E2E : GraphQL', () => {
     await prisma.$disconnect();
   });
 
-  it('Setup : Auth', async () => {
-    // Création User
+  it('Setup : Auth & Promotion AGENT', async () => {
+    // 1. Inscription
     const signup = await request(app).post('/auth/signup').send({
-      email, password: 'password123', name: 'GQL User'
+      email, password: 'password123', name: 'GQL Agent'
     });
+    const userId = signup.body.user.id;
 
-    // Login
+    // 2. Promotion AGENT (Nécessaire pour checkCanCreate)
+    await prisma.user.update({ where: { id: userId }, data: { role: 'AGENT' } });
+
+    // 3. Login
     const login = await request(app).post('/auth/login').send({
       email, password: 'password123'
     });
@@ -25,11 +29,11 @@ describe('🚀 E2E : GraphQL', () => {
   });
 
   it('Mutation : createAnnonce', async () => {
-    const query = `
+    const mutation = `
           mutation {
             createAnnonce(
               titre: "Villa GraphQL"
-              description: "Test"
+              description: "Une super villa"
               prix: 500000
               type: VENTE 
               dateDispo: "2025-06-01"
@@ -43,7 +47,7 @@ describe('🚀 E2E : GraphQL', () => {
     const res = await request(app)
       .post('/graphql')
       .set('Authorization', `Bearer ${token}`)
-      .send({ query });
+      .send({ query: mutation });
 
     expect(res.body.errors).toBeUndefined();
     expect(res.body.data.createAnnonce.titre).toBe("Villa GraphQL");
@@ -51,7 +55,7 @@ describe('🚀 E2E : GraphQL', () => {
   });
 
   it('Mutation : updateAnnonce', async () => {
-    const query = `
+    const mutation = `
           mutation {
             updateAnnonce(
               id: ${annonceId}
@@ -66,13 +70,14 @@ describe('🚀 E2E : GraphQL', () => {
     const res = await request(app)
       .post('/graphql')
       .set('Authorization', `Bearer ${token}`)
-      .send({ query });
+      .send({ query: mutation });
 
+    expect(res.body.errors).toBeUndefined();
     expect(res.body.data.updateAnnonce.prix).toBe(600000);
   });
 
   it('Mutation : deleteAnnonce', async () => {
-    const query = `
+    const mutation = `
           mutation {
             deleteAnnonce(id: ${annonceId})
           }
@@ -81,7 +86,7 @@ describe('🚀 E2E : GraphQL', () => {
     const res = await request(app)
       .post('/graphql')
       .set('Authorization', `Bearer ${token}`)
-      .send({ query });
+      .send({ query: mutation });
 
     expect(res.body.data.deleteAnnonce).toBe(true);
   });
