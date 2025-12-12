@@ -41,6 +41,10 @@ const typeDefs = /* GraphQL */ `
     annonces(page: Int, limit: Int): [Annonce]
     annonce(id: Int!): Annonce
     me: User
+
+    # Gestion des utilisateurs (ADMIN uniquement)
+    users(page: Int, limit: Int): [User]
+    user(id: Int!): User
   }
 
   type Mutation {
@@ -69,6 +73,24 @@ const typeDefs = /* GraphQL */ `
     
     # Suppression : renvoie true si succès
     deleteAnnonce(id: Int!): Boolean
+
+    # Gestion des utilisateurs (ADMIN uniquement)
+    createUser(
+      email: String!
+      name: String!
+      password: String!
+      role: String
+    ): User
+
+    updateUser(
+      id: Int!
+      email: String
+      name: String
+      password: String
+      role: String
+    ): User
+
+    deleteUser(id: Int!): Boolean
   }
 `;
 

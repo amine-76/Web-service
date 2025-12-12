@@ -360,4 +360,198 @@ describe('Scénario E2E : GraphQL', () => {
       expect(res.body.errors[0].message).toContain('FORBIDDEN');
     });
   });
+
+  // --- TESTS GESTION DES UTILISATEURS (ADMIN) ---
+  describe('Gestion des utilisateurs (ADMIN)', () => {
+    let adminToken: string;
+    let createdUserId: number;
+
+    beforeAll(async () => {
+      // Créer un utilisateur ADMIN
+      const adminEmail = `admin_gql_${Date.now()}@test.com`;
+      const signup = await request(app).post('/auth/signup').send({
+        email: adminEmail,
+        password: 'admin123',
+        name: 'Admin GraphQL'
+      });
+      const adminUserId = signup.body.user.id;
+
+      // Promouvoir en ADMIN
+      await prisma.user.update({
+        where: { id: adminUserId },
+        data: { role: 'ADMIN' }
+      });
+
+      // Login
+      const login = await request(app).post('/auth/login').send({
+        email: adminEmail,
+        password: 'admin123'
+      });
+      adminToken = login.body.token;
+    });
+
+    it('Mutation : createUser (ADMIN)', async () => {
+      const mutation = `
+        mutation {
+          createUser(
+            email: "test_created_user@test.com"
+            name: "Test Created User"
+            password: "password123"
+            role: "AGENT"
+          ) {
+            id
+            email
+            name
+            role
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ query: mutation });
+
+      expect(res.body.errors).toBeUndefined();
+      expect(res.body.data.createUser.email).toBe("test_created_user@test.com");
+      expect(res.body.data.createUser.role).toBe("AGENT");
+      createdUserId = res.body.data.createUser.id;
+    });
+
+    it('Query : users (liste des utilisateurs - ADMIN)', async () => {
+      const query = `
+        query {
+          users(page: 1, limit: 10) {
+            id
+            email
+            name
+            role
+            annonces {
+              id
+              titre
+            }
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ query });
+
+      expect(res.body.errors).toBeUndefined();
+      expect(res.body.data.users).toBeInstanceOf(Array);
+      expect(res.body.data.users.length).toBeGreaterThan(0);
+    });
+
+    it('Query : user (détails d\'un utilisateur - ADMIN)', async () => {
+      const query = `
+        query {
+          user(id: ${createdUserId}) {
+            id
+            email
+            name
+            role
+            annonces {
+              id
+              titre
+              prix
+              type
+            }
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ query });
+
+      expect(res.body.errors).toBeUndefined();
+      expect(res.body.data.user.id).toBe(createdUserId);
+      expect(res.body.data.user.email).toBe("test_created_user@test.com");
+    });
+
+    it('Mutation : updateUser (ADMIN)', async () => {
+      const mutation = `
+        mutation {
+          updateUser(
+            id: ${createdUserId}
+            name: "Updated Name"
+            role: "CLIENT"
+          ) {
+            id
+            name
+            role
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ query: mutation });
+
+      expect(res.body.errors).toBeUndefined();
+      expect(res.body.data.updateUser.name).toBe("Updated Name");
+      expect(res.body.data.updateUser.role).toBe("CLIENT");
+    });
+
+    it('Mutation : deleteUser (ADMIN)', async () => {
+      const mutation = `
+        mutation {
+          deleteUser(id: ${createdUserId})
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ query: mutation });
+
+      expect(res.body.errors).toBeUndefined();
+      expect(res.body.data.deleteUser).toBe(true);
+    });
+
+    it('Sécurité : Un AGENT ne peut pas lister les utilisateurs', async () => {
+      const query = `
+        query {
+          users {
+            id
+            email
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .set('Authorization', `Bearer ${token}`) // Token d'un AGENT
+        .send({ query });
+
+      expect(res.body.errors).toBeDefined();
+      expect(res.body.errors[0].message).toContain('FORBIDDEN');
+    });
+
+    it('Sécurité : Un AGENT ne peut pas créer d\'utilisateur', async () => {
+      const mutation = `
+        mutation {
+          createUser(
+            email: "forbidden@test.com"
+            name: "Forbidden"
+            password: "password123"
+          ) {
+            id
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .set('Authorization', `Bearer ${token}`) // Token d'un AGENT
+        .send({ query: mutation });
+
+      expect(res.body.errors).toBeDefined();
+      expect(res.body.errors[0].message).toContain('FORBIDDEN');
+    });
+  });
 });

@@ -33,7 +33,7 @@ npm install
   "scripts": {
     "dev": "nodemon --watch 'src' --ext ts,js --exec ts-node -r tsconfig-paths/register src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
+    "start": "node dist/src/index.js",
     "test": "jest --runInBand",
     "test:e2e": "cross-env NODE_ENV=test jest --config=./tests/jest.e2e.config.js --runInBand"
   }
@@ -103,7 +103,7 @@ query {
 - src/routes/ : routes REST
 - tests/ : tests unitaires et E2E
 
-## 👥 Auteurs
+##  Auteurs
 - Amine Cheikh  
 - Mohamed Ilias Rizk
 

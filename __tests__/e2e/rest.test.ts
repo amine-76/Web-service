@@ -203,4 +203,128 @@ describe(' Scénario E2E : REST API', () => {
             expect([400, 403]).toContain(res.status);
         });
     });
+
+    // --- TESTS GESTION DES UTILISATEURS (ADMIN) ---
+    describe('Gestion des utilisateurs REST (ADMIN)', () => {
+        let adminToken: string;
+        let createdUserId: number;
+
+        beforeAll(async () => {
+            // Créer un utilisateur ADMIN
+            const adminEmail = `admin_rest_${Date.now()}@test.com`;
+            const signup = await request(app).post('/auth/signup').send({
+                email: adminEmail,
+                password: 'admin123',
+                name: 'Admin REST'
+            });
+            const adminUserId = signup.body.user.id;
+
+            // Promouvoir en ADMIN
+            await prisma.user.update({
+                where: { id: adminUserId },
+                data: { role: 'ADMIN' }
+            });
+
+            // Login
+            const login = await request(app).post('/auth/login').send({
+                email: adminEmail,
+                password: 'admin123'
+            });
+            adminToken = login.body.token;
+        });
+
+        it('POST /users : Créer un utilisateur (ADMIN)', async () => {
+            const res = await request(app)
+                .post('/users')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({
+                    email: 'created_user@test.com',
+                    name: 'Created User',
+                    password: 'password123',
+                    role: 'AGENT'
+                });
+
+            expect(res.status).toBe(201);
+            expect(res.body.email).toBe('created_user@test.com');
+            expect(res.body.role).toBe('AGENT');
+            createdUserId = res.body.id;
+        });
+
+        it('GET /users : Liste des utilisateurs (ADMIN)', async () => {
+            const res = await request(app)
+                .get('/users?page=1&limit=10')
+                .set('Authorization', `Bearer ${adminToken}`);
+
+            expect(res.status).toBe(200);
+            expect(res.body.data).toBeInstanceOf(Array);
+            expect(res.body.meta).toBeDefined();
+            expect(res.body.meta.total).toBeGreaterThan(0);
+        });
+
+        it('GET /users/:id : Détails d\'un utilisateur (ADMIN)', async () => {
+            const res = await request(app)
+                .get(`/users/${createdUserId}`)
+                .set('Authorization', `Bearer ${adminToken}`);
+
+            expect(res.status).toBe(200);
+            expect(res.body.id).toBe(createdUserId);
+            expect(res.body.email).toBe('created_user@test.com');
+        });
+
+        it('PUT /users/:id : Modifier un utilisateur (ADMIN)', async () => {
+            const res = await request(app)
+                .put(`/users/${createdUserId}`)
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({
+                    name: 'Updated User Name',
+                    role: 'CLIENT'
+                });
+
+            expect(res.status).toBe(200);
+            expect(res.body.name).toBe('Updated User Name');
+            expect(res.body.role).toBe('CLIENT');
+        });
+
+        it('DELETE /users/:id : Supprimer un utilisateur (ADMIN)', async () => {
+            const res = await request(app)
+                .delete(`/users/${createdUserId}`)
+                .set('Authorization', `Bearer ${adminToken}`);
+
+            expect(res.status).toBe(204);
+        });
+
+        it('403 FORBIDDEN : Un AGENT ne peut pas lister les utilisateurs', async () => {
+            const res = await request(app)
+                .get('/users')
+                .set('Authorization', `Bearer ${token}`); // Token AGENT
+
+            expect(res.status).toBe(403);
+        });
+
+        it('403 FORBIDDEN : Un AGENT ne peut pas créer d\'utilisateur', async () => {
+            const res = await request(app)
+                .post('/users')
+                .set('Authorization', `Bearer ${token}`)
+                .send({
+                    email: 'forbidden@test.com',
+                    name: 'Forbidden',
+                    password: 'password123'
+                });
+
+            expect(res.status).toBe(403);
+        });
+
+        it('401 UNAUTHORIZED : Accès sans token à /users', async () => {
+            const res = await request(app).get('/users');
+            expect([401, 403]).toContain(res.status);
+        });
+
+        it('404 NOT FOUND : Utilisateur inexistant', async () => {
+            const res = await request(app)
+                .get('/users/999999')
+                .set('Authorization', `Bearer ${adminToken}`);
+
+            expect(res.status).toBe(404);
+        });
+    });
 });
