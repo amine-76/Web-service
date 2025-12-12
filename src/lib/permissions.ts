@@ -36,3 +36,20 @@ export function checkCanCreate(user: UserContext | undefined | null): void {
     throw new Error("FORBIDDEN"); // "Seuls les agents peuvent créer"
   }
 }
+
+
+/**
+ * 3. POUR LA GESTION DES UTILISATEURS
+ * Règle : Seul un ADMIN peut gérer les utilisateurs (liste, modification, suppression).
+ */
+export function checkAdmin(user: UserContext | undefined | null): void {
+  // A. Authentification
+  if (!user || !user.userId) {
+    throw new Error("UNAUTHORIZED");
+  }
+
+  // B. Autorisation - Seul un ADMIN
+  if (user.role !== 'ADMIN') {
+    throw new Error("FORBIDDEN");
+  }
+}

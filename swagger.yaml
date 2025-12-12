@@ -340,3 +340,191 @@ paths:
           description: Annonce supprimée (Pas de contenu)
         403:
           description: Interdit (Admin ou Agent propriétaire requis)
+
+  # GESTION DES UTILISATEURS (ADMIN uniquement)
+  /users:
+    get:
+      summary: Liste paginée des utilisateurs (ADMIN uniquement)
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+          description: Numéro de la page
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+          description: Nombre d'éléments par page
+      responses:
+        200:
+          description: Liste des utilisateurs récupérée avec succès
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      totalPages:
+                        type: integer
+        401:
+          description: Non authentifié
+        403:
+          description: Accès interdit (Réservé aux administrateurs)
+
+    post:
+      summary: Créer un utilisateur (ADMIN uniquement)
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, name, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: nouvel.agent@immo.com
+                name:
+                  type: string
+                  example: Jean Martin
+                password:
+                  type: string
+                  minLength: 6
+                  example: password123
+                role:
+                  type: string
+                  enum: [ADMIN, AGENT, CLIENT]
+                  default: CLIENT
+                  example: AGENT
+      responses:
+        201:
+          description: Utilisateur créé avec succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        400:
+          description: Données invalides (email, nom ou mot de passe invalide)
+        401:
+          description: Non authentifié
+        403:
+          description: Accès interdit (Réservé aux administrateurs)
+        409:
+          description: Email déjà utilisé
+
+  /users/{id}:
+    get:
+      summary: Détails d'un utilisateur (ADMIN uniquement)
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+          description: ID de l'utilisateur
+      responses:
+        200:
+          description: Détails de l'utilisateur
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        401:
+          description: Non authentifié
+        403:
+          description: Accès interdit (Réservé aux administrateurs)
+        404:
+          description: Utilisateur non trouvé
+
+    put:
+      summary: Modifier un utilisateur (ADMIN uniquement)
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+          description: ID de l'utilisateur à modifier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                name:
+                  type: string
+                password:
+                  type: string
+                  minLength: 6
+                role:
+                  type: string
+                  enum: [ADMIN, AGENT, CLIENT]
+      responses:
+        200:
+          description: Utilisateur mis à jour avec succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        400:
+          description: Données invalides
+        401:
+          description: Non authentifié
+        403:
+          description: Accès interdit (Réservé aux administrateurs)
+        404:
+          description: Utilisateur non trouvé
+
+    delete:
+      summary: Supprimer un utilisateur (ADMIN uniquement)
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+          description: ID de l'utilisateur à supprimer
+      responses:
+        204:
+          description: Utilisateur supprimé avec succès
+        401:
+          description: Non authentifié
+        403:
+          description: Accès interdit (Réservé aux administrateurs)
+        404:
+          description: Utilisateur non trouvé

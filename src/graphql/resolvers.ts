@@ -1,6 +1,7 @@
 import * as annonceService from '../services/annonces.service';
-import * as userService from '../services/authService';
-import { checkRights, checkCanCreate } from '../lib/permissions';
+import * as authService from '../services/authService';
+import UserService from '../services/users.service';
+import { checkRights, checkCanCreate, checkAdmin } from '../lib/permissions';
 
 export const resolvers = {
   Query: {
@@ -19,7 +20,21 @@ export const resolvers = {
 
     me: async (_: any, __: any, context: any) => {
       if (!context.user) throw new Error('Non authentifié');
-      return await userService.getUserProfile(context.user.userId)
+      return await authService.getUserProfile(context.user.userId)
+    },
+
+    // Gestion des utilisateurs (ADMIN uniquement)
+    users: async (_: any, args: { page?: number; limit?: number }, context: any) => {
+      checkAdmin(context.user);
+
+      const { page = 1, limit = 10 } = args;
+      const result = await UserService.getAllUsers(page, limit);
+      return result.data;
+    },
+
+    user: async (_: any, args: { id: number }, context: any) => {
+      checkAdmin(context.user);
+      return await UserService.getUserById(args.id);
     }
   },
 
@@ -65,6 +80,28 @@ export const resolvers = {
 
       // ÉTAPE 3 : Mise à jour métier
       await annonceService.deleteAnnonce(args.id);
+      return true;
+    },
+
+    // Gestion des utilisateurs (ADMIN uniquement)
+    createUser: async (_: any, args: any, context: any) => {
+      checkAdmin(context.user);
+
+      const { email, name, password, role } = args;
+      return await UserService.createUser({ email, name, password, role });
+    },
+
+    updateUser: async (_: any, args: any, context: any) => {
+      checkAdmin(context.user);
+
+      const { id, ...data } = args;
+      return await UserService.updateUser(id, data);
+    },
+
+    deleteUser: async (_: any, args: { id: number }, context: any) => {
+      checkAdmin(context.user);
+
+      await UserService.deleteUser(args.id);
       return true;
     }
   }

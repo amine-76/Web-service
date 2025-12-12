@@ -10,6 +10,7 @@ import { createYoga } from 'graphql-yoga';
 import { schema } from './graphql/schema';
 import annoncesRoutes from './routes/annonces';
 import authRoutes from './routes/auth';
+import usersRoutes from './routes/users';
 
 
 
@@ -49,8 +50,11 @@ app.use(cors());
 app.use(express.json()); // Pour lire le JSON dans les requêtes POST
 
 // Chargement du fichier Swagger
-// En dev: __dirname = src/, en prod: __dirname = dist/src/
-const swaggerDocument = YAML.load(path.join(__dirname, '../../swagger.yaml'));
+// Determine the correct path based on whether we're in dev or prod
+const swaggerPath = __dirname.includes('dist')
+  ? path.join(__dirname, '../../swagger.yaml')  // Production: dist/src/
+  : path.join(__dirname, '../swagger.yaml');    // Dev: src/
+const swaggerDocument = YAML.load(swaggerPath);
 // Route pour la documentation
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
@@ -62,9 +66,10 @@ app.get('/', (req, res) => {
   res.send('Bienvenue sur l\'API ImmoManager ! Allez sur /api-docs pour voir la doc.');
 });
 
-// Routes annonces et auth 
+// Routes annonces, auth et users
 app.use('/annonces', annoncesRoutes); // On branche le routeur sur l'URL /annonces
 app.use('/auth', authRoutes);
+app.use('/users', usersRoutes);       // Gestion des utilisateurs (ADMIN uniquement)
 
 
 export default app;
