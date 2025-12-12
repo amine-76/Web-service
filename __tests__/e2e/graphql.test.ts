@@ -90,4 +90,274 @@ describe('Scénario E2E : GraphQL', () => {
 
     expect(res.body.data.deleteAnnonce).toBe(true);
   });
+
+  // --- TESTS DES QUERIES (LECTURE) ---
+  describe('Queries GraphQL', () => {
+    let testAnnonceId: number;
+
+    beforeAll(async () => {
+      // Créer une annonce pour les tests de queries
+      const mutation = `
+        mutation {
+          createAnnonce(
+            titre: "Query Test Annonce"
+            description: "Pour tester les queries"
+            prix: 350000
+            type: VENTE
+            dateDispo: "2025-08-01"
+          ) {
+            id
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ query: mutation });
+
+      testAnnonceId = res.body.data.createAnnonce.id;
+    });
+
+    it('Query : annonces (liste)', async () => {
+      const query = `
+        query {
+          annonces {
+            id
+            titre
+            prix
+            type
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .send({ query });
+
+      expect(res.body.errors).toBeUndefined();
+      expect(res.body.data.annonces).toBeInstanceOf(Array);
+      expect(res.body.data.annonces.length).toBeGreaterThan(0);
+    });
+
+    it('Query : annonce (par ID)', async () => {
+      const query = `
+        query {
+          annonce(id: ${testAnnonceId}) {
+            id
+            titre
+            description
+            prix
+            type
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .send({ query });
+
+      expect(res.body.errors).toBeUndefined();
+      expect(res.body.data.annonce.id).toBe(testAnnonceId);
+      expect(res.body.data.annonce.titre).toBe("Query Test Annonce");
+    });
+
+    it('Query : me (profil utilisateur connecté)', async () => {
+      const query = `
+        query {
+          me {
+            id
+            email
+            name
+            role
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ query });
+
+      expect(res.body.errors).toBeUndefined();
+      expect(res.body.data.me).toBeDefined();
+      expect(res.body.data.me.role).toBe('AGENT');
+    });
+
+    it('Query : annonce inexistante retourne null', async () => {
+      const query = `
+        query {
+          annonce(id: 999999) {
+            id
+            titre
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .send({ query });
+
+      expect(res.body.data.annonce).toBeNull();
+    });
+
+    it('Query : me sans authentification', async () => {
+      const query = `
+        query {
+          me {
+            id
+            email
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .send({ query });
+
+      expect(res.body.errors).toBeDefined();
+      expect(res.body.errors[0].message).toMatch(/UNAUTHORIZED|Non authentifié/i);
+    });
+
+    it('Query : annonces avec pagination', async () => {
+      const query = `
+        query {
+          annonces(page: 1, limit: 5) {
+            id
+            titre
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .send({ query });
+
+      expect(res.body.errors).toBeUndefined();
+      expect(res.body.data.annonces).toBeInstanceOf(Array);
+      expect(res.body.data.annonces.length).toBeLessThanOrEqual(5);
+    });
+  });
+
+  // --- TESTS DE SÉCURITÉ GRAPHQL ---
+  describe('Sécurité GraphQL', () => {
+    let agentAnnonceId: number;
+    let token2: string;
+
+    beforeAll(async () => {
+      // Créer une annonce avec le premier agent
+      const mutation = `
+        mutation {
+          createAnnonce(
+            titre: "Annonce Agent 1"
+            description: "Protected"
+            prix: 400000
+            type: VENTE
+            dateDispo: "2025-09-01"
+          ) {
+            id
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ query: mutation });
+
+      agentAnnonceId = res.body.data.createAnnonce.id;
+
+      // Créer un second agent
+      const email2 = `gql_agent2_${Date.now()}@test.com`;
+      const signup = await request(app).post('/auth/signup').send({
+        email: email2,
+        password: 'password123',
+        name: 'GQL Agent 2'
+      });
+      const userId2 = signup.body.user.id;
+
+      await prisma.user.update({ where: { id: userId2 }, data: { role: 'AGENT' } });
+
+      const login = await request(app).post('/auth/login').send({
+        email: email2,
+        password: 'password123'
+      });
+      token2 = login.body.token;
+    });
+
+    it('Interdiction : Modifier l\'annonce d\'un autre agent', async () => {
+      const mutation = `
+        mutation {
+          updateAnnonce(
+            id: ${agentAnnonceId}
+            prix: 1
+          ) {
+            id
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .set('Authorization', `Bearer ${token2}`)
+        .send({ query: mutation });
+
+      expect(res.body.errors).toBeDefined();
+      expect(res.body.errors[0].message).toContain('FORBIDDEN');
+    });
+
+    it('Interdiction : Supprimer l\'annonce d\'un autre agent', async () => {
+      const mutation = `
+        mutation {
+          deleteAnnonce(id: ${agentAnnonceId})
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .set('Authorization', `Bearer ${token2}`)
+        .send({ query: mutation });
+
+      expect(res.body.errors).toBeDefined();
+      expect(res.body.errors[0].message).toContain('FORBIDDEN');
+    });
+
+    it('Un CLIENT ne peut pas créer d\'annonce via GraphQL', async () => {
+      // Créer un CLIENT
+      const clientEmail = `gql_client_${Date.now()}@test.com`;
+      await request(app).post('/auth/signup').send({
+        email: clientEmail,
+        password: 'password123',
+        name: 'GQL Client'
+      });
+
+      const loginRes = await request(app).post('/auth/login').send({
+        email: clientEmail,
+        password: 'password123'
+      });
+      const clientToken = loginRes.body.token;
+
+      const mutation = `
+        mutation {
+          createAnnonce(
+            titre: "Test CLIENT"
+            description: "Should fail"
+            prix: 100000
+            type: VENTE
+            dateDispo: "2025-01-01"
+          ) {
+            id
+          }
+        }
+      `;
+
+      const res = await request(app)
+        .post('/graphql')
+        .set('Authorization', `Bearer ${clientToken}`)
+        .send({ query: mutation });
+
+      expect(res.body.errors).toBeDefined();
+      expect(res.body.errors[0].message).toContain('FORBIDDEN');
+    });
+  });
 });

@@ -38,9 +38,9 @@ describe(' Service : Auth', () => {
     });
   });
 
-  // 3. Tests Profil (NOUVEAU)
+  // 3. Tests Profil 
   describe('getUserProfile', () => {
-    it('✅ Doit récupérer le profil AVEC les annonces et photos (Jointure)', async () => {
+    it('Doit récupérer le profil AVEC les annonces et photos (Jointure)', async () => {
       const userId = 1;
 
       // On simule une réponse de Prisma contenant la structure imbriquée
@@ -78,7 +78,7 @@ describe(' Service : Auth', () => {
       });
     });
 
-    it('❌ Doit retourner null si l\'utilisateur n\'existe pas', async () => {
+    it('Doit retourner null si l\'utilisateur n\'existe pas', async () => {
       (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
 
       const result = await AuthService.getUserProfile(999);
