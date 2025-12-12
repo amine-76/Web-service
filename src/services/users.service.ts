@@ -40,7 +40,8 @@ export const getAllUsers = async (page: number, limit: number) => {
             email: true,
             name: true,
             role: true,
-            createdAt: true
+            createdAt: true,
+            annonces: { select: { id: true, titre: true, prix: true, type: true } }
         }
     });
 
@@ -69,7 +70,7 @@ export const getUserById = async (id: number) => {
             name: true,
             role: true,
             createdAt: true,
-            annonces: { select: { id: true, titre: true } } // On peut inclure ses annonces
+            annonces: { select: { id: true, titre: true, prix: true, type: true } } // On peut inclure ses annonces
         }
     });
 
