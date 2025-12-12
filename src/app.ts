@@ -49,7 +49,8 @@ app.use(cors());
 app.use(express.json()); // Pour lire le JSON dans les requêtes POST
 
 // Chargement du fichier Swagger
-const swaggerDocument = YAML.load(path.join(__dirname, '../swagger.yaml'));
+// En dev: __dirname = src/, en prod: __dirname = dist/src/
+const swaggerDocument = YAML.load(path.join(__dirname, '../../swagger.yaml'));
 // Route pour la documentation
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
